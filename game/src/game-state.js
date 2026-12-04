@@ -1,0 +1,146 @@
+// Game state: the one object the loop, the renderer and the screenshots share.
+// Screens: title → play → won / lost. The mission ends when the data target is
+// reached, or when the tank runs dry and the Lanternwing goes adrift.
+import { DATA_TARGET, FUEL_START, STEP } from './config.js';
+import { createRandom } from './random.js';
+import { buildStarMap } from './star-map.js';
+import { createShip, steerShip } from './ship-controls.js';
+import { applyDiscovery, createScan, EVENT_HAZARD, EVENT_SCANNED, updateScan } from './scan-discoveries.js';
+import { addLog } from './discovery-log.js';
+
+export const EVENT_DISCOVERY = 1;
+export const EVENT_HAZARD_HIT = 2;
+export const EVENT_WON = 4;
+export const EVENT_LOST = 8;
+
+/** A fresh mission from a seed. */
+export function createGameState(seed) {
+  const random = createRandom(seed);
+  return {
+    seed,
+    time: 0,
+    fuel: FUEL_START,
+    data: 0,
+    sites: 0,
+    status: 'title', // title | play | won | lost
+    ship: createShip(),
+    map: buildStarMap(random),
+    scan: createScan(),
+    log: [],
+    particles: [],
+    banner: null, // { title, sub, left } — the big discovery moment
+    hazardWarning: 0,
+    endReason: '',
+    thrustSound: false,
+  };
+}
+
+/** Restart the same seed's mission from the title screen. */
+export function resetGame(state) {
+  const fresh = createGameState(state.seed);
+  Object.assign(state, fresh);
+}
+
+/** Spawn a burst of sparks at a point (discovery, thrust, hazard). */
+export function spawnBurst(state, x, y, color, count, speed) {
+  for (let i = 0; i < count; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const power = speed * (0.3 + Math.random() * 0.7);
+    state.particles.push({
+      x, y,
+      vx: Math.cos(angle) * power,
+      vy: Math.sin(angle) * power,
+      life: 0.6 + Math.random() * 0.6,
+      maxLife: 1.2,
+      color,
+      size: 1 + Math.random() * 2,
+    });
+  }
+}
+
+/**
+ * Advance the mission one fixed step. `input` carries steer/thrust/brake/scan
+ * for this step. Returns an event mask for sounds and announcements.
+ */
+export function updateGame(state, input, dt = STEP) {
+  let events = 0;
+  if (state.status === 'title') {
+    // Attract mode: the ship drifts gently so the title frame is alive.
+    steerShip(state.ship, 0, false, false, dt);
+    state.time += dt;
+  }
+  if (state.status !== 'play') {
+    updateParticles(state, dt);
+    if (state.banner) {
+      state.banner.left -= dt;
+      if (state.banner.left <= 0) state.banner = null;
+    }
+    if (state.hazardWarning > 0) state.hazardWarning -= dt;
+    return events;
+  }
+
+  state.time += dt;
+  const burned = steerShip(state.ship, input.steer, input.thrust, input.brake, dt);
+  state.fuel = Math.max(0, state.fuel - burned);
+  state.thrustSound = input.thrust && state.fuel > 0;
+
+  // Thrust exhaust trails behind the ship while the engines are lit.
+  if (input.thrust && state.fuel > 0 && Math.random() < 0.6) {
+    const back = state.ship.angle + Math.PI;
+    state.particles.push({
+      x: state.ship.x + Math.cos(back) * 16,
+      y: state.ship.y + Math.sin(back) * 16,
+      vx: Math.cos(back) * 60 + (Math.random() - 0.5) * 30,
+      vy: Math.sin(back) * 60 + (Math.random() - 0.5) * 30,
+      life: 0.5,
+      maxLife: 0.5,
+      color: '#ffb347',
+      size: 1.5 + Math.random() * 1.5,
+    });
+  }
+
+  const scanEvents = updateScan(state, input.scan, dt);
+  if (scanEvents & EVENT_HAZARD) events |= EVENT_HAZARD_HIT;
+  if (scanEvents & EVENT_SCANNED) {
+    const discovery = applyDiscovery(state);
+    addLog(state, discovery.world.kind, discovery.world.find);
+    state.banner = {
+      title: `DISCOVERY — ${discovery.world.name.toUpperCase()}`,
+      sub: discovery.world.find + (discovery.fuelGain > 0 ? ` Tank +${discovery.fuelGain}.` : ''),
+      left: 2.6,
+    };
+    spawnBurst(state, discovery.world.x, discovery.world.y, '#ffd76a', 26, 160);
+    events |= EVENT_DISCOVERY;
+  }
+
+  if (state.data >= DATA_TARGET) {
+    state.status = 'won';
+    state.banner = null; // the win screen speaks for itself, no stale banner
+    state.endReason = 'Survey complete — the Reach is mapped.';
+    events |= EVENT_WON;
+  } else if (state.fuel <= 0) {
+    state.status = 'lost';
+    state.banner = null;
+    state.endReason = 'Fuel exhausted — the Lanternwing drifts, adrift among the twelve.';
+    events |= EVENT_LOST;
+  }
+
+  updateParticles(state, dt);
+  if (state.banner) {
+    state.banner.left -= dt;
+    if (state.banner.left <= 0) state.banner = null;
+  }
+  if (state.hazardWarning > 0) state.hazardWarning -= dt;
+  return events;
+}
+
+/** Move and age particles; dead ones leave the list. */
+export function updateParticles(state, dt) {
+  for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+    const p = state.particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.life -= dt;
+    if (p.life <= 0) state.particles.splice(i, 1);
+  }
+}

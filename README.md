@@ -1,0 +1,38 @@
+# LASTLIGHT SURVEY
+
+[![make.fun bounty](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/Elvan08/best-space-exploration-game-20261204-1200-entry/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/Elvan08/best-space-exploration-game-20261204-1200-entry/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200)
+
+An original top-down space exploration game for the make.fun bounty
+[**Make the best space exploration game**](https://make.fun/bounty/best-space-exploration-game-20261204-1200).
+
+One survey ship, the SSV Lanternwing. One fuel tank. Twelve unmapped worlds
+on the edge of a dying star, Emberlast. Fly out, scan what you find, and make
+it home with a full survey before the tank runs dry.
+
+- **Real flight** — thrust and drift, not rails: the ship keeps its momentum,
+  so every approach is a decision about speed and angle.
+- **Fuel is the mission clock** — scans cost fuel, hazards drain it, and rare
+  fuel caches force the route. Going further pays, but only if the route home
+  still closes.
+- **Scanning answers** — hold E (or click) near a `?` world and the scan ring
+  closes in: ruins, fuel caches, life signs, hazards, barrens. Every find
+  lands in the DISCOVERY LOG and the route advice names the next move.
+- **Win condition** — reach 100 DATA before the fuel runs out. Hazards punish
+  lingering; the far shore only pays on a cache route.
+
+## Play
+
+Open `game/index.html` in a browser, or run `node serve.ts` and visit the
+local address. Keyboard (WASD / arrows to thrust, E to scan) + mouse.
+WebAudio synth: thrust hum, scan ticks, discovery chime, hazard pulse.
+Vanilla JS, no external assets, no network.
+
+## Structure
+
+- `main.ts` — entrypoint (starter-based, with authored additions)
+- `game/src/` — 13 one-job modules: config, random, star-map, ship-controls,
+  scan-discoveries, fuel-routes, discovery-log, game-state, audio-synth,
+  render, input, shots, main
+- `screenshots/` — 4 real headless-Chrome renders of the game
