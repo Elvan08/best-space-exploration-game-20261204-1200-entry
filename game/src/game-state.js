@@ -1,17 +1,19 @@
 // Game state: the one object the loop, the renderer and the screenshots share.
 // Screens: title → play → won / lost. The mission ends when the data target is
 // reached, or when the tank runs dry and the Lanternwing goes adrift.
-import { DATA_TARGET, FUEL_START, STEP } from './config.js';
+import { DATA_TARGET, FLARE_DRAIN, FUEL_START, KIND_FLARE, STEP } from './config.js';
 import { createRandom } from './random.js';
 import { buildStarMap } from './star-map.js';
 import { createShip, steerShip } from './ship-controls.js';
 import { applyDiscovery, createScan, EVENT_HAZARD, EVENT_SCANNED, updateScan } from './scan-discoveries.js';
+import { createFlare, EVENT_FLARE_HIT, EVENT_FLARE_SHELTERED, updateFlare } from './flare.js';
 import { addLog } from './discovery-log.js';
 
 export const EVENT_DISCOVERY = 1;
 export const EVENT_HAZARD_HIT = 2;
 export const EVENT_WON = 4;
 export const EVENT_LOST = 8;
+export const EVENT_FLARE = 16;
 
 /** A fresh mission from a seed. */
 export function createGameState(seed) {
@@ -26,6 +28,7 @@ export function createGameState(seed) {
     ship: createShip(),
     map: buildStarMap(random),
     scan: createScan(),
+    flare: createFlare(),
     log: [],
     particles: [],
     banner: null, // { title, sub, left } — the big discovery moment
@@ -97,6 +100,25 @@ export function updateGame(state, input, dt = STEP) {
       color: '#ffb347',
       size: 1.5 + Math.random() * 1.5,
     });
+  }
+
+  // The flare runs on its own clock, scanning or not: when the front reaches
+  // the ship it is sheltered by a world's lee or it burns.
+  const flareEvents = updateFlare(state, dt);
+  if (flareEvents & EVENT_FLARE_HIT) {
+    addLog(state, KIND_FLARE, `The flare front caught the Lanternwing in open space — ${FLARE_DRAIN} fuel burned off the hull.`);
+    state.banner = {
+      title: 'FLARE STRIKE — EMBERLAST LASHES OUT',
+      sub: `Caught in open space: the front burned ${FLARE_DRAIN} fuel. When the star screams, shelter at a world.`,
+      left: 2.6,
+    };
+    spawnBurst(state, state.ship.x, state.ship.y, '#ff7a3c', 30, 200);
+    events |= EVENT_FLARE | EVENT_HAZARD_HIT;
+  }
+  if (flareEvents & EVENT_FLARE_SHELTERED) {
+    addLog(state, KIND_FLARE, `Sheltered in ${state.flare.shelterWorld.name}'s lee — the flare front passed harmless overhead.`);
+    spawnBurst(state, state.ship.x, state.ship.y, '#4fc3a1', 12, 90);
+    events |= EVENT_FLARE;
   }
 
   const scanEvents = updateScan(state, input.scan, dt);

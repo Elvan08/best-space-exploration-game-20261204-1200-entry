@@ -22,6 +22,20 @@ export const SCAN_RANGE = 150; // extra reach beyond a world's surface
 export const HAZARD_DRAIN = 3; // fuel per second inside a hazard's reach
 export const HAZARD_RANGE = 90;
 
+// The Lastlight Flare: Emberlast is dying violently. Every so often the star
+// erupts — a few seconds of warning, then a plasma front sweeps outward across
+// the whole Reach. Caught in open space when the front passes, the ship burns
+// FLARE_DRAIN fuel off its hull. Sheltered in a world's lee (within its radius
+// + SHELTER_SLACK) the front passes harmless. The flare is the mission's
+// second clock: roam while it is calm, be somewhere solid when it screams.
+export const FLARE_FIRST_AT = 22; // seconds into the mission, the first eruption
+export const FLARE_PERIOD = 30; // seconds of calm between eruptions
+export const FLARE_WARN_SECONDS = 3.5; // the star screams before it strikes
+export const FLARE_SPEED = 560; // the front's outward speed, px per second
+export const FLARE_MAX_RADIUS = 2500; // past the farthest corner, the front dies
+export const FLARE_DRAIN = 8; // fuel burned when the front catches the ship
+export const SHELTER_SLACK = 80; // lee room beyond a world's surface
+
 // Data is the score: reach the target and the survey is complete.
 export const DATA_TARGET = 100;
 export const CACHE_FUEL = 22;
@@ -42,6 +56,7 @@ export const KIND_CACHE = 'cache';
 export const KIND_LIFE = 'life';
 export const KIND_HAZARD = 'hazard';
 export const KIND_BARREN = 'barren';
+export const KIND_FLARE = 'flare';
 
 export const KIND_DATA = {
   [KIND_RUIN]: 12,
@@ -57,6 +72,7 @@ export const KIND_LABEL = {
   [KIND_LIFE]: 'LIFE SIGN',
   [KIND_HAZARD]: 'HAZARD',
   [KIND_BARREN]: 'BARREN',
+  [KIND_FLARE]: 'FLARE',
 };
 
 // The twelve worlds of the Emberlast Reach, laid out so the far shore (Nyme) is
@@ -80,4 +96,4 @@ export const WORLD_DEFS = [
 export const SHIP_NAME = 'SSV Lanternwing';
 export const STAR_NAME = 'Emberlast';
 export const MISSION =
-  'The star Emberlast is dying. Map all twelve worlds of the Reach before the tank runs dry.';
+  'The star Emberlast is dying — and it flares. Map all twelve worlds of the Reach before the tank runs dry, and shelter at a world when the front comes.';

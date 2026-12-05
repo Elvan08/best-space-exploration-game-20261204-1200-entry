@@ -2,8 +2,9 @@
 // for a fixed number of steps, steered by a simple autopilot, so the frame is
 // what a short game really looks like and the same seed always gives the same
 // frame. ?shot=start|play|discovery|end (with &seed=N) stages that scene.
-import { SCAN_RANGE, STEP } from './config.js';
+import { SCAN_RANGE, STAR, STEP } from './config.js';
 import { createGameState, EVENT_DISCOVERY, EVENT_LOST, EVENT_WON, updateGame } from './game-state.js';
+import { shelterAt } from './flare.js';
 import { nearestUnscanned } from './star-map.js';
 import { angleDifference, angleTo, shipSpeed } from './ship-controls.js';
 import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
@@ -27,11 +28,14 @@ export function autopilotInput(state, target, scan) {
   const dist = distance(ship.x, ship.y, target.x, target.y);
   const speed = shipSpeed(ship);
   const steer = diff > 0.12 ? 1 : diff < -0.12 ? -1 : 0;
+  // Scanning holds the wide ring; anything else (a survey approach, a run
+  // for shelter) closes tighter, well inside a world's lee.
   const inScanRange = dist < target.radius + SCAN_RANGE;
-  let thrust = Math.abs(diff) < 0.5 && speed < 220;
+  const inHold = scan ? inScanRange : dist < target.radius + 60;
+  let thrust = Math.abs(diff) < 0.5 && speed < 220 && !inHold;
   let brake = false;
-  if (inScanRange) {
-    thrust = false; // hold station on the ring while the scan runs
+  if (inHold) {
+    thrust = false; // hold station while the scan runs, or while the flare passes
     brake = speed > 60;
   } else if (dist < 260 && speed > 110) {
     thrust = false;
@@ -41,9 +45,30 @@ export function autopilotInput(state, target, scan) {
   return { steer, thrust, brake, scan };
 }
 
+/** The nearest world of any kind, scanned or not — a lee to run for. */
+function nearestWorld(state) {
+  const ship = state.ship;
+  let best = null;
+  let bestDist = Infinity;
+  for (const world of state.map.worlds) {
+    const d = distance(ship.x, ship.y, world.x, world.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = world;
+    }
+  }
+  return best;
+}
+
 /** The autopilot's current target: a cache first when the tank is thin. */
 function pickTarget(state) {
   const ship = state.ship;
+  // When Emberlast screams, the survey waits: run for the nearest world's
+  // lee and hold there until the front has passed, like a player would.
+  if (state.flare.phase !== 'calm' && !shelterAt(state)) {
+    const lee = nearestWorld(state);
+    if (lee) return lee;
+  }
   if (state.fuel < 35) {
     let cache = null;
     let bestDist = Infinity;
@@ -73,7 +98,7 @@ export function stageShot(name, state) {
   const fresh = createGameState(state.seed);
   Object.assign(state, fresh);
 
-  if (name !== 'play' && name !== 'discovery' && name !== 'end') {
+  if (name !== 'play' && name !== 'discovery' && name !== 'end' && name !== 'flare') {
     for (let t = 0; t < START_SECONDS; t += SAMPLE) {
       stepGame(state, { steer: 0, thrust: false, brake: false, scan: false });
     }
@@ -81,6 +106,25 @@ export function stageShot(name, state) {
   }
 
   state.status = 'play';
+  if (name === 'flare') {
+    // Freeze mid-sweep: the burning front is well across the Reach, the ship
+    // sheltered in a world's lee, the shelter rings lit. The autopilot's
+    // flare rule does the running; we stop when the front is photogenic.
+    for (let t = 0; t < 60; t += SAMPLE) {
+      if (state.status !== 'play') break;
+      const target = pickTarget(state);
+      if (!target) break;
+      const dist = distance(state.ship.x, state.ship.y, target.x, target.y);
+      const inRange = dist < target.radius + SCAN_RANGE && !target.scanned;
+      stepGame(state, autopilotInput(state, target, inRange));
+      // Stop with the front close enough to share the frame with the ship:
+      // a burning wall bearing down on the world the ship shelters behind.
+      const shipDist = distance(state.ship.x, state.ship.y, STAR.x, STAR.y);
+      if (state.flare.phase === 'sweep' && state.flare.radius >= shipDist - 320) break;
+    }
+    return { screen: SCREEN_PLAY, best: state.data };
+  }
+
   if (name === 'discovery') {
     const veyl = state.map.worlds.find((world) => world.name === 'Veyl');
     for (let t = 0; t < DISCOVERY_LIMIT_SECONDS; t += SAMPLE) {

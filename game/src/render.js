@@ -3,8 +3,8 @@
 // HUD, the discovery log, the minimap and the screens are drawn in screen space,
 // so the judge's screenshots read as a complete game at a glance.
 import {
-  DATA_TARGET, KIND_BARREN, KIND_CACHE, KIND_HAZARD, KIND_LABEL, KIND_LIFE,
-  KIND_RUIN, MISSION, SHIP_NAME, STAR_NAME, WORLD_HEIGHT, WORLD_WIDTH,
+  DATA_TARGET, KIND_BARREN, KIND_CACHE, KIND_FLARE, KIND_HAZARD, KIND_LABEL, KIND_LIFE,
+  KIND_RUIN, MISSION, SHELTER_SLACK, SHIP_NAME, STAR_NAME, WORLD_HEIGHT, WORLD_WIDTH,
 } from './config.js';
 import { formatTime, logSummary, recentLog } from './discovery-log.js';
 import { routeAdvice, surveyProgress } from './fuel-routes.js';
@@ -21,6 +21,7 @@ const KIND_COLOR = {
   [KIND_LIFE]: '#4fc3a1',
   [KIND_HAZARD]: '#e05a3a',
   [KIND_BARREN]: '#8a939e',
+  [KIND_FLARE]: '#ff9a3c',
 };
 
 export function createRenderer(canvas) {
@@ -291,6 +292,83 @@ export function createRenderer(canvas) {
     }
   }
 
+  /**
+   * The Lastlight Flare, drawn in world space: while the star warns, shelter
+   * lees glow around every world and the star pulses; while the front sweeps,
+   * a burning ring expands from Emberlast across the Reach. The warning line
+   * is screen space, top centre, impossible to miss.
+   */
+  function drawFlare(state, time) {
+    const flare = state.flare;
+    if (!flare || flare.phase === 'calm') return;
+    const star = state.map.star;
+    const sx = star.x - camera.x;
+    const sy = star.y - camera.y;
+    if (flare.phase === 'warn' || flare.phase === 'sweep') {
+      // Shelter lees: dashed teal rings at the exact radius that saves you.
+      ctx.save();
+      ctx.setLineDash([8, 7]);
+      ctx.strokeStyle = `rgba(79, 195, 161, ${0.45 + 0.3 * Math.sin(time * 6)})`;
+      ctx.lineWidth = 2;
+      for (const world of state.map.worlds) {
+        const wx = world.x - camera.x;
+        const wy = world.y - camera.y;
+        ctx.beginPath();
+        ctx.arc(wx, wy, world.radius + SHELTER_SLACK, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (flare.phase === 'warn') {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 122, 60, ${0.55 + 0.4 * Math.sin(time * 10)})`;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(sx, sy, star.radius + 16 + 6 * Math.sin(time * 10), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // The front itself: a bright burning edge with a hot, thin wake.
+      ctx.save();
+      const grad = ctx.createRadialGradient(sx, sy, Math.max(0, flare.radius - 90), sx, sy, flare.radius);
+      grad.addColorStop(0, 'rgba(255, 90, 30, 0)');
+      grad.addColorStop(0.85, 'rgba(255, 110, 40, 0.10)');
+      grad.addColorStop(1, 'rgba(255, 170, 70, 0.30)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(sx, sy, flare.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 190, 90, 0.95)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(sx, sy, flare.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 110, 40, 0.55)';
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.arc(sx, sy, flare.radius - 10, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // The scream, in screen space — centred on the play field, clear of the
+    // log panel, like the discovery banner.
+    const { w } = view();
+    const cx = (w - LOG_WIDTH) / 2;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `rgba(30, 6, 2, ${0.65 + 0.2 * Math.sin(time * 8)})`;
+    ctx.fillRect(cx - 300, 14, 600, 34);
+    ctx.fillStyle = '#ffb37a';
+    ctx.font = '700 15px ui-monospace, monospace';
+    ctx.fillText(
+      flare.phase === 'warn'
+        ? '⚠ EMBERLAST IS ERUPTING — SHELTER AT A WORLD'
+        : '⚠ FLARE FRONT SWEEPING THE REACH',
+      cx, 37,
+    );
+    ctx.restore();
+  }
+
   function drawParticles(state) {
     for (const p of state.particles) {
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -476,6 +554,9 @@ export function createRenderer(canvas) {
     ctx.fillText('Fly with WASD or arrows — hold the mouse to steer toward it.', w / 2, 320);
     ctx.fillText('Hold E (or click) near a ? world to scan it. Caches refill fuel.', w / 2, 344);
     ctx.fillText('Reach 100 DATA before the tank runs dry. Hazards drain fuel.', w / 2, 368);
+    ctx.fillStyle = '#ff9a3c';
+    ctx.fillText('Emberlast flares without mercy — shelter in a world\'s lee, or the front burns 8 fuel.', w / 2, 392);
+    ctx.fillStyle = '#b8c4d8';
     ctx.fillStyle = '#ffd76a';
     ctx.font = '700 20px ui-monospace, monospace';
     ctx.fillText('PRESS SPACE OR CLICK TO LAUNCH', w / 2, 440);
@@ -537,6 +618,7 @@ export function createRenderer(canvas) {
     drawStarfield(state, time);
     drawDyingStar(state, time);
     for (const world of state.map.worlds) drawWorld(state, world, time);
+    drawFlare(state, time);
     drawParticles(state);
     drawShip(state);
     if (screen === SCREEN_TITLE) {

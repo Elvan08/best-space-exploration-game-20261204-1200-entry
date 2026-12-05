@@ -9,8 +9,10 @@
 // worlds on the edge of the dying star Emberlast. Fly top-down with thrust and
 // drift, scan worlds to reveal ruins, fuel caches, life signs and hazards, and
 // read the discovery log to choose the next route — reach 100 DATA before the
-// tank runs dry. Put 3 or 4 PNG or JPEG screenshots in screenshots/ (the first
-// by name is the cover) and run it.
+// tank runs dry. And Emberlast flares: every half-minute a plasma front sweeps
+// the Reach, burning fuel off any ship caught in open space, so a route is
+// also a chain of worlds to shelter behind. Put 3 or 4 PNG or JPEG screenshots
+// in screenshots/ (the first by name is the cover) and run it.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -20,7 +22,7 @@
 // paths are written anywhere, so two runs write the same bytes.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, readFileSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -49,6 +51,34 @@ function checkEntryLayout(root: string): { shots: string[] } {
   }
   return { shots };
 }
+
+// ---- LASTLIGHT flare check: the Lastlight Flare is the game's signature
+// mechanic (game/src/flare.js, wired into the loop by game-state.js). Fail
+// fast if a copy of the entry ever loses it, instead of handing in the
+// plainer game the flare replaced. The whole chain is checked — the module,
+// the loop that advances it, the renderer that draws the front, and the
+// screenshot staging that shows it — because a break in any one of them
+// hands in a game whose signature moment silently never happens. ----
+function checkFlareWiring(root: string): void {
+  const src = (name: string) => join(root, 'game', 'src', name);
+  if (!existsSync(src('flare.js'))) {
+    throw new Error('lastlight: game/src/flare.js is missing — the Lastlight Flare mechanic');
+  }
+  const loop = readFileSync(src('game-state.js'), 'utf8');
+  if (!loop.includes("from './flare.js'") || !loop.includes('updateFlare(')) {
+    throw new Error('lastlight: game/src/game-state.js does not advance the flare — the mechanic is unwired');
+  }
+  const render = readFileSync(src('render.js'), 'utf8');
+  if (!render.includes('drawFlare(')) {
+    throw new Error('lastlight: game/src/render.js never draws the flare — the front would be invisible');
+  }
+  const shots = readFileSync(src('shots.js'), 'utf8');
+  if (!shots.includes("name === 'flare'")) {
+    throw new Error('lastlight: game/src/shots.js has no flare scene — the screenshots cannot show the mechanic');
+  }
+}
+
+checkFlareWiring(here);
 
 const layout = checkEntryLayout(here);
 
