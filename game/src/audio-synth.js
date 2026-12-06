@@ -1,6 +1,8 @@
 // Sound, synthesised live with WebAudio — no audio files, no network. A soft
 // engine hum while thrusting, a rising ping while scanning, a chime when a
-// discovery lands, and a low warning pulse inside a hazard's reach.
+// discovery lands, a low warning pulse inside a hazard's reach — and the
+// Lastlight Flare's own voices: a two-tone klaxon that sounds for the whole
+// warning while Emberlast screams, and a hard sting when the front lands.
 export function createAudio() {
   const api = {
     context: null,
@@ -53,6 +55,35 @@ export function createAudio() {
     },
     playHazard() {
       this.tone(110, 0.3, 'square', 0.12, 82);
+    },
+    /**
+     * The flare warning's own voice: a two-tone klaxon for the whole 3.5 s
+     * the star screams — six square pulses alternating high/low, each sagging
+     * slightly as it ends, so the warning is heard as an alarm, not a blip.
+     * Nothing else in the game sounds like it; when it starts, run for a lee.
+     */
+    playFlareWarning() {
+      const HIGH = 622;
+      const LOW = 466;
+      for (let i = 0; i < 6; i += 1) {
+        const freq = i % 2 === 0 ? HIGH : LOW;
+        // The last pulse breaks pattern and climbs — the star letting go,
+        // a half-second before the front itself lands.
+        const slide = i === 5 ? freq * 1.6 : freq * 0.94;
+        setTimeout(() => this.tone(freq, 0.34, 'square', 0.14, slide), i * 550);
+      }
+    },
+    /**
+     * The strike sting: the front arrives as one hard blow — a sawtooth slam
+     * dropping through the floor, with a square sub-thump under it. Distinct
+     * from the hazard pulse: this is the sound of 8 fuel leaving the hull.
+     */
+    playFlareStrike() {
+      this.tone(300, 0.55, 'sawtooth', 0.3, 64);
+      setTimeout(() => this.tone(118, 0.4, 'square', 0.2, 47), 40);
+      // A short crackle as the hull cools: two falling ticks after the blow.
+      setTimeout(() => this.tone(190, 0.16, 'square', 0.1, 120), 190);
+      setTimeout(() => this.tone(150, 0.2, 'square', 0.08, 90), 330);
     },
     playWin() {
       [523, 659, 784, 1047].forEach((freq, i) => {

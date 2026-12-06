@@ -1,8 +1,9 @@
 // Screenshot scenes: each one plays the real rules forward from a fresh world
 // for a fixed number of steps, steered by a simple autopilot, so the frame is
 // what a short game really looks like and the same seed always gives the same
-// frame. ?shot=start|play|discovery|end (with &seed=N) stages that scene.
-import { SCAN_RANGE, STAR, STEP } from './config.js';
+// frame. ?shot=start|herald|flare|play|discovery|end (with &seed=N) stages
+// that scene — herald is the cover: the flare front mid-sweep, banner up.
+import { FLARE_DRAIN, SCAN_RANGE, STAR, STEP } from './config.js';
 import { createGameState, EVENT_DISCOVERY, EVENT_LOST, EVENT_WON, updateGame } from './game-state.js';
 import { shelterAt } from './flare.js';
 import { nearestUnscanned } from './star-map.js';
@@ -90,6 +91,26 @@ function stepGame(state, input) {
 }
 
 /**
+ * Play the survey forward until the flare front is mid-sweep and closing on
+ * the ship: the autopilot's flare rule does the running for shelter, and we
+ * stop with the front near enough to share the frame with the ship — a
+ * burning wall bearing down on the world the ship shelters behind. Shared by
+ * the flare scene and the herald (cover) scene, which stage the same moment.
+ */
+function runToFront(state) {
+  for (let t = 0; t < 60; t += SAMPLE) {
+    if (state.status !== 'play') break;
+    const target = pickTarget(state);
+    if (!target) break;
+    const dist = distance(state.ship.x, state.ship.y, target.x, target.y);
+    const inRange = dist < target.radius + SCAN_RANGE && !target.scanned;
+    stepGame(state, autopilotInput(state, target, inRange));
+    const shipDist = distance(state.ship.x, state.ship.y, STAR.x, STAR.y);
+    if (state.flare.phase === 'sweep' && state.flare.radius >= shipDist - 320) break;
+  }
+}
+
+/**
  * Set `state` to the named scene and return the screen to draw over it and the
  * best score to show. Scenes: start (title), play (mid-flight, scan running),
  * discovery (a big life-sign find, banner fresh), end (mission complete).
@@ -98,7 +119,7 @@ export function stageShot(name, state) {
   const fresh = createGameState(state.seed);
   Object.assign(state, fresh);
 
-  if (name !== 'play' && name !== 'discovery' && name !== 'end' && name !== 'flare') {
+  if (name !== 'play' && name !== 'discovery' && name !== 'end' && name !== 'flare' && name !== 'herald') {
     for (let t = 0; t < START_SECONDS; t += SAMPLE) {
       stepGame(state, { steer: 0, thrust: false, brake: false, scan: false });
     }
@@ -108,20 +129,22 @@ export function stageShot(name, state) {
   state.status = 'play';
   if (name === 'flare') {
     // Freeze mid-sweep: the burning front is well across the Reach, the ship
-    // sheltered in a world's lee, the shelter rings lit. The autopilot's
-    // flare rule does the running; we stop when the front is photogenic.
-    for (let t = 0; t < 60; t += SAMPLE) {
-      if (state.status !== 'play') break;
-      const target = pickTarget(state);
-      if (!target) break;
-      const dist = distance(state.ship.x, state.ship.y, target.x, target.y);
-      const inRange = dist < target.radius + SCAN_RANGE && !target.scanned;
-      stepGame(state, autopilotInput(state, target, inRange));
-      // Stop with the front close enough to share the frame with the ship:
-      // a burning wall bearing down on the world the ship shelters behind.
-      const shipDist = distance(state.ship.x, state.ship.y, STAR.x, STAR.y);
-      if (state.flare.phase === 'sweep' && state.flare.radius >= shipDist - 320) break;
-    }
+    // sheltered in a world's lee, the shelter rings lit.
+    runToFront(state);
+    return { screen: SCREEN_PLAY, best: state.data };
+  }
+
+  if (name === 'herald') {
+    // The cover frame: the same mid-sweep moment as the flare scene, with
+    // the game's own banner laid over it to name the mechanic — the front on
+    // the horizon, the warning strip lit, the shelter ring around the world
+    // the ship hides behind. The first thing a judge sees is the signature.
+    runToFront(state);
+    state.banner = {
+      title: 'THE LASTLIGHT FLARE',
+      sub: `Emberlast erupts every half-minute. Caught in open space the front burns ${FLARE_DRAIN} fuel off the hull — shelter in a world's lee.`,
+      left: 2.6,
+    };
     return { screen: SCREEN_PLAY, best: state.data };
   }
 

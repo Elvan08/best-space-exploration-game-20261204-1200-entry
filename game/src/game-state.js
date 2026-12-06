@@ -6,7 +6,7 @@ import { createRandom } from './random.js';
 import { buildStarMap } from './star-map.js';
 import { createShip, steerShip } from './ship-controls.js';
 import { applyDiscovery, createScan, EVENT_HAZARD, EVENT_SCANNED, updateScan } from './scan-discoveries.js';
-import { createFlare, EVENT_FLARE_HIT, EVENT_FLARE_SHELTERED, updateFlare } from './flare.js';
+import { createFlare, EVENT_FLARE_HIT, EVENT_FLARE_SHELTERED, EVENT_FLARE_WARN as FLARE_WARN, updateFlare } from './flare.js';
 import { addLog } from './discovery-log.js';
 
 export const EVENT_DISCOVERY = 1;
@@ -14,6 +14,8 @@ export const EVENT_HAZARD_HIT = 2;
 export const EVENT_WON = 4;
 export const EVENT_LOST = 8;
 export const EVENT_FLARE = 16;
+export const EVENT_FLARE_WARN = 32; // Emberlast started screaming — sound the klaxon
+export const EVENT_FLARE_STRIKE = 64; // the front landed on the ship — sound the sting
 
 /** A fresh mission from a seed. */
 export function createGameState(seed) {
@@ -105,6 +107,9 @@ export function updateGame(state, input, dt = STEP) {
   // The flare runs on its own clock, scanning or not: when the front reaches
   // the ship it is sheltered by a world's lee or it burns.
   const flareEvents = updateFlare(state, dt);
+  if (flareEvents & FLARE_WARN) {
+    events |= EVENT_FLARE_WARN;
+  }
   if (flareEvents & EVENT_FLARE_HIT) {
     addLog(state, KIND_FLARE, `The flare front caught the Lanternwing in open space — ${FLARE_DRAIN} fuel burned off the hull.`);
     state.banner = {
@@ -113,7 +118,9 @@ export function updateGame(state, input, dt = STEP) {
       left: 2.6,
     };
     spawnBurst(state, state.ship.x, state.ship.y, '#ff7a3c', 30, 200);
-    events |= EVENT_FLARE | EVENT_HAZARD_HIT;
+    // The strike has its own sting now; the generic hazard pulse is only for
+    // hazard zones, so the two dangers never sound alike.
+    events |= EVENT_FLARE | EVENT_FLARE_STRIKE;
   }
   if (flareEvents & EVENT_FLARE_SHELTERED) {
     addLog(state, KIND_FLARE, `Sheltered in ${state.flare.shelterWorld.name}'s lee — the flare front passed harmless overhead.`);

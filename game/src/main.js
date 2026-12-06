@@ -3,11 +3,11 @@
 // paints what is there. The game moves between four screens: title, play, paused
 // and game over.
 //
-// ?seed=N fixes the star map. ?shot=start|play|discovery|end (with &seed=N)
-// stages that scene instead of running the loop, paints it twice and sets
-// window.__shotReady for a screenshot.
+// ?seed=N fixes the star map. ?shot=start|herald|flare|play|discovery|end
+// (with &seed=N) stages that scene instead of running the loop, paints it
+// twice and sets window.__shotReady for a screenshot.
 import { STEP } from './config.js';
-import { createGameState, EVENT_DISCOVERY, EVENT_HAZARD_HIT, EVENT_LOST, EVENT_WON, resetGame, updateGame } from './game-state.js';
+import { createGameState, EVENT_DISCOVERY, EVENT_FLARE_STRIKE, EVENT_FLARE_WARN, EVENT_HAZARD_HIT, EVENT_LOST, EVENT_WON, resetGame, updateGame } from './game-state.js';
 import { ACTION_CONFIRM, ACTION_PAUSE, ACTION_RESTART, createInput } from './input.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { stageShot } from './shots.js';
@@ -124,6 +124,11 @@ function runGame() {
       audio.playDiscovery();
       announce(`Discovery: ${state.log[state.log.length - 1]?.text ?? ''}`);
     }
+    if (events & EVENT_FLARE_WARN) {
+      audio.playFlareWarning();
+      announce('Emberlast is erupting — shelter at a world before the front lands.');
+    }
+    if (events & EVENT_FLARE_STRIKE) audio.playFlareStrike();
     if (events & EVENT_HAZARD_HIT) audio.playHazard();
     if (events & EVENT_WON) endGame();
     else if (events & EVENT_LOST) endGame();

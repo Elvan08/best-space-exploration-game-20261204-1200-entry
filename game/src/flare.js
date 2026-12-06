@@ -12,6 +12,7 @@ import { distance } from './star-map.js';
 
 export const EVENT_FLARE_HIT = 1;
 export const EVENT_FLARE_SHELTERED = 2;
+export const EVENT_FLARE_WARN = 4;
 
 /** A fresh flare cycle: calm, first eruption already scheduled. */
 export function createFlare() {
@@ -35,9 +36,11 @@ export function shelterAt(state) {
 }
 
 /**
- * Advance the flare one step. Returns an event mask: EVENT_FLARE_HIT when the
- * front catches the ship in open space (fuel already burned), or
- * EVENT_FLARE_SHELTERED when it passes over a sheltered ship.
+ * Advance the flare one step. Returns an event mask: EVENT_FLARE_WARN on the
+ * single step where calm turns to warn (the moment the klaxon sounds),
+ * EVENT_FLARE_HIT when the front catches the ship in open space (fuel
+ * already burned), or EVENT_FLARE_SHELTERED when it passes over a sheltered
+ * ship.
  */
 export function updateFlare(state, dt) {
   const flare = state.flare;
@@ -46,6 +49,7 @@ export function updateFlare(state, dt) {
     if (state.time >= flare.nextAt) {
       flare.phase = 'warn';
       flare.warnLeft = FLARE_WARN_SECONDS;
+      events |= EVENT_FLARE_WARN; // the scream starts this step — sound it
     }
     return events;
   }

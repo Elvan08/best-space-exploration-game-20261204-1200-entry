@@ -56,9 +56,11 @@ function checkEntryLayout(root: string): { shots: string[] } {
 // mechanic (game/src/flare.js, wired into the loop by game-state.js). Fail
 // fast if a copy of the entry ever loses it, instead of handing in the
 // plainer game the flare replaced. The whole chain is checked — the module,
-// the loop that advances it, the renderer that draws the front, and the
-// screenshot staging that shows it — because a break in any one of them
-// hands in a game whose signature moment silently never happens. ----
+// the loop that advances it, the renderer that draws the front, the
+// screenshot staging that shows it, and the warning's sound chain (the
+// warn event flare.js raises, game-state.js surfaces, and main.js plays
+// through audio-synth.js) — because a break in any one of them hands in a
+// game whose signature moment silently never happens, or never sounds. ----
 function checkFlareWiring(root: string): void {
   const src = (name: string) => join(root, 'game', 'src', name);
   if (!existsSync(src('flare.js'))) {
@@ -68,6 +70,16 @@ function checkFlareWiring(root: string): void {
   if (!loop.includes("from './flare.js'") || !loop.includes('updateFlare(')) {
     throw new Error('lastlight: game/src/game-state.js does not advance the flare — the mechanic is unwired');
   }
+  // The klaxon hangs on one event: flare.js raises EVENT_FLARE_WARN on the
+  // calm→warn step and game-state.js surfaces it to the loop. Lose either
+  // half and the warning still flashes on screen but never makes a sound.
+  const flare = readFileSync(src('flare.js'), 'utf8');
+  if (!flare.includes('EVENT_FLARE_WARN')) {
+    throw new Error('lastlight: game/src/flare.js never raises the warning event — the klaxon is unwired');
+  }
+  if (!loop.includes('EVENT_FLARE_WARN')) {
+    throw new Error('lastlight: game/src/game-state.js does not surface the flare warning — the klaxon is unwired');
+  }
   const render = readFileSync(src('render.js'), 'utf8');
   if (!render.includes('drawFlare(')) {
     throw new Error('lastlight: game/src/render.js never draws the flare — the front would be invisible');
@@ -75,6 +87,17 @@ function checkFlareWiring(root: string): void {
   const shots = readFileSync(src('shots.js'), 'utf8');
   if (!shots.includes("name === 'flare'")) {
     throw new Error('lastlight: game/src/shots.js has no flare scene — the screenshots cannot show the mechanic');
+  }
+  // The warning's voices are part of the same chain: the klaxon and the
+  // strike sting live in audio-synth.js, and the loop in main.js plays them.
+  // A copy that lost either would hand in a flare that screams in silence.
+  const audio = readFileSync(src('audio-synth.js'), 'utf8');
+  if (!audio.includes('playFlareWarning(') || !audio.includes('playFlareStrike(')) {
+    throw new Error('lastlight: game/src/audio-synth.js has no flare voices — the warning would be silent');
+  }
+  const main = readFileSync(src('main.js'), 'utf8');
+  if (!main.includes('playFlareWarning()') || !main.includes('playFlareStrike()')) {
+    throw new Error('lastlight: game/src/main.js never plays the flare voices — the warning would be silent');
   }
 }
 

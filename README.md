@@ -24,7 +24,11 @@ it home with a full survey before the tank runs dry.
   caught in open space it burns 8 fuel off the hull, but a ship sheltered in
   a world's lee (the dashed teal ring) rides it out untouched. Routes become
   chains of shelter, and the DISCOVERY LOG records every strike and every
-  narrow escape.
+  narrow escape. The scream is literal: a two-tone klaxon sounds for the
+  whole warning (its last pulse climbs as the star lets go), and a strike
+  lands with a hard sting of its own — no other sound in the game is either,
+  so the flare is heard before it is seen. The cover screenshot is the front
+  itself, mid-sweep, bearing down on the world the ship shelters behind.
 - **Win condition** — reach 100 DATA before the fuel runs out. Hazards punish
   lingering; the far shore only pays on a cache route.
 
@@ -32,7 +36,8 @@ it home with a full survey before the tank runs dry.
 
 Open `game/index.html` in a browser, or run `node serve.ts` and visit the
 local address. Keyboard (WASD / arrows to thrust, E to scan) + mouse.
-WebAudio synth: thrust hum, scan ticks, discovery chime, hazard pulse.
+WebAudio synth: thrust hum, scan ticks, discovery chime, hazard pulse,
+flare klaxon and strike sting.
 Vanilla JS, no external assets, no network.
 
 ## Structure
@@ -41,4 +46,5 @@ Vanilla JS, no external assets, no network.
 - `game/src/` — 14 one-job modules: config, random, star-map, ship-controls,
   scan-discoveries, flare, fuel-routes, discovery-log, game-state,
   audio-synth, render, input, shots, main
-- `screenshots/` — 4 real headless-Chrome renders of the game
+- `screenshots/` — 4 real headless-Chrome renders of the game, the flare
+  front mid-sweep as the cover

@@ -16,7 +16,9 @@ signs, hazards, barrens. Every finding lands in the DISCOVERY LOG panel and the
 route-advice line names the next move. Win = 100 DATA before fuel runs dry;
 fuel caches (+22) are rare, so routing via them is the decision. Hazards drain
 fuel when you linger. WebAudio synth (thrust hum, scan ticks, discovery chime,
-hazard pulse). Keyboard + mouse, vanilla JS, no assets, no network.
+hazard pulse; since round 3 also the flare's own voices — a two-tone klaxon
+for the warning and a sting for the strike). Keyboard + mouse, vanilla JS,
+no assets, no network.
 
 Playability proof: the autopilot plays the real rules to a win — DATA 114/100,
 11/12 sites, 00:47–00:53, fuel ~114 left (see screenshot 4).
@@ -31,10 +33,12 @@ Playability proof: the autopilot plays the real rules to a win — DATA 114/100,
   `config`, `random`, `star-map`, `ship-controls`, `scan-discoveries`,
   `fuel-routes`, `discovery-log`, `game-state`, `audio-synth`, `render`,
   `input`, `shots`, `main` (1,825 lines total incl. index.html + main.ts).
-- `shots.json` + `screenshots/` (4 JPEGs, 1280×720, 50–64 KiB each):
-  1. `1-title.jpg` — title/mission + ship + dying star + planets
-  2. `2-flight.jpg` — mid-scan on Veyl: scan ring + 36% arc, HUD (FUEL 93/120,
-     DATA 24/100, SITES 2/12, TIME), log with 2 findings, minimap
+- `shots.json` + `screenshots/` (4 JPEGs, 1280×633 as rendered, 48–81 KiB
+  each). Round 3 order (round 1 order was title/flight/discovery/complete):
+  1. `1-flare.jpg` — the cover: the flare front mid-sweep as a burning wall,
+     the ship sheltered in Pellinor's lee ring, THE LASTLIGHT FLARE banner,
+     warning strip lit, HUD + a log with 5 findings
+  2. `2-title.jpg` — title/mission + ship + dying star + planets
   3. `3-discovery.jpg` — DISCOVERY — VEYL banner + life-sign find in the log
   4. `4-survey-complete.jpg` — SURVEY COMPLETE + stats + log summary by kind
 - All screenshots are real headless-Chrome renders of this game
